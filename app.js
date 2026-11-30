@@ -12,6 +12,12 @@ import {
 import { PLAYGROUND_START, sendToPlayground, hasPlayground } from './playground.js';
 
 const $ = selector => document.querySelector(selector);
+// Nome do bloco da extensão TM2Scratch do NOUS para cada tipo de modelo.
+const NOUS_BLOCKS = {
+  image: 'image classification model URL',
+  pose: 'pose classification model URL',
+  audio: 'audio classification model URL',
+};
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 let projects = [];
@@ -166,8 +172,8 @@ function updateStatus() {
   $('#trainStatus').textContent = training;
   $('#trainWarning').hidden = true;
   $('#publishStatus').textContent = model && stale
-    ? 'Treine novamente antes de publicar.'
-    : 'Treine o modelo para publicar.';
+    ? 'Treine de novo antes de gerar o link.'
+    : '';
 }
 
 const cardContext = () => ({
@@ -253,7 +259,7 @@ async function train() {
     celebrate();
     $('#trainWarning').textContent = model.warning || '';
     $('#trainWarning').hidden = !model.warning;
-    $('#publishStatus').textContent = 'Modelo pronto para publicar.';
+    $('#publishStatus').textContent = '';
   } catch (error) {
     console.error(error);
     status.textContent = 'O treino não funcionou.';
@@ -267,8 +273,8 @@ async function train() {
 
 // ---------- Publicação ----------
 
-// O GitHub, quando configurado, tem prioridade sobre o servidor próprio.
-const publishMode = () => githubSettings() || !serverAvailable ? 'github' : 'server';
+// Com servidor próprio ninguém precisa de token; o GitHub é usado só quando não há servidor.
+const publishMode = () => serverAvailable ? 'server' : 'github';
 
 // O link só pode ser atualizado no mesmo lugar em que foi criado.
 function updatableLink() {
@@ -284,7 +290,7 @@ async function publish(asNew) {
   const settings = githubSettings();
   const status = $('#publishStatus');
   if (mode === 'github' && !settings) {
-    status.textContent = 'Preencha "Publicação no GitHub Pages" e toque em Salvar.';
+    status.textContent = 'Peça ao professor: falta preencher "Publicação no GitHub Pages" e tocar em Salvar.';
     $('#teacher').open = $('#githubPanel').open = true;
     return;
   }
@@ -293,7 +299,7 @@ async function publish(asNew) {
   const current = ++publication;
   tester.stop();
   setBusy(true);
-  status.textContent = 'Enviando o modelo…';
+  status.textContent = 'Gerando o link…';
   try {
     const files = await model.export();
     if (mode === 'github') {
@@ -305,21 +311,26 @@ async function publish(asNew) {
       localStorage.setItem('publishKey', key);
     }
     await flush();
-    const done = previous ? 'Link atualizado com o modelo novo.' : 'Link gerado.';
+    const done = previous ? 'Link atualizado!' : 'Link pronto!';
     if (mode === 'server') {
-      status.textContent = done;
+      status.textContent = `${done} Copie e cole no NOUS.`;
     } else {
-      status.textContent = 'Modelo enviado. Aguardando o GitHub publicar (costuma levar alguns minutos)…';
+      status.textContent = 'Quase lá! O link leva alguns minutos para funcionar. Espere o aviso.';
       // A espera não trava a tela; a mensagem só vale se nada mais recente aconteceu.
       waitUntilLive(target.published.url, files.metadata.timeStamp).then(live => {
         if (current !== publication || project !== target || stale) return;
         status.textContent = live
-          ? `${done} Já está no ar.`
-          : 'O GitHub ainda não publicou. Confira se o Pages está ativado no repositório e abra o link em instantes.';
+          ? `${done} Copie e cole no NOUS.`
+          : 'O link ainda não está funcionando. Espere mais um pouco; se continuar, chame o professor.';
       });
     }
   } catch (error) {
-    status.textContent = `Falha ao publicar: ${error.message}`;
+    if (mode === 'server' && /chave de publicação/i.test(error.message)) {
+      status.textContent = 'Peça ao professor: a chave de publicação está faltando ou incorreta.';
+      $('#teacher').open = true;
+    } else {
+      status.textContent = `Falha ao publicar: ${error.message}`;
+    }
   } finally {
     setBusy(false);
   }
@@ -446,10 +457,13 @@ $('#shareLink').onclick = () => navigator.share({ title: project.name, url: $('#
 // Explica ao estudante o que falta para usar o modelo.
 function updateUseHelp() {
   let text = 'Treine o modelo primeiro.';
-  if (project.type !== 'image') text = 'Para usar este modelo em outro programa, peça ajuda ao professor.';
-  else if (!playgroundAvailable) text = 'O playground não está disponível neste endereço. Peça ajuda ao professor.';
-  else if (model && !stale) text = 'Mande o seu modelo para o playground e programe com ele.';
+  if (model && !stale) {
+    text = $('#playgroundBox').hidden
+      ? 'Gere o link para usar o seu modelo no NOUS.'
+      : 'Escolha onde você vai usar o seu modelo.';
+  }
   $('#useHelp').textContent = text;
+  $('#nousBlock').textContent = NOUS_BLOCKS[project.type];
 }
 
 function setBusy(value) {
@@ -466,6 +480,8 @@ function refresh() {
   tester.update();
   $('#classesPanel .done').hidden = !canTrain();
   $('#trainPanel .done').hidden = !model || stale;
+  // O playground recebe só modelos de imagem; o link para o NOUS vale para os três tipos.
+  $('#playgroundBox').hidden = !playgroundAvailable || project.type !== 'image';
   updateUseHelp();
 
   const downloadButton = $('#downloadButton');
@@ -484,7 +500,7 @@ function refresh() {
   const published = project.published;
   const updatable = Boolean(updatableLink());
   $('#publishButton').disabled = !ready;
-  $('#publishButton').textContent = updatable ? 'Atualizar o mesmo link' : 'Gerar link';
+  $('#publishButton').textContent = updatable ? 'Atualizar o link do NOUS' : 'Gerar link para o NOUS';
   $('#publishNewButton').hidden = !updatable;
   $('#publishNewButton').disabled = !ready;
   $('#linkBox').hidden = !published;
@@ -562,13 +578,17 @@ async function start() {
     playgroundAvailable = found;
     if (project) refresh();
   });
+  // A resposta anterior vale enquanto o aparelho estiver sem rede.
+  serverAvailable = localStorage.getItem('serverMode') === 'sim';
   try {
     const response = await fetch('api/config');
     const config = response.ok ? await response.json() : null;
     serverAvailable = typeof config?.requiresKey === 'boolean';
-    $('#keyRow').hidden = !config?.requiresKey || publishMode() !== 'server';
-  } catch { /* sem servidor próprio: publica pelo GitHub */ }
-  $('#githubPanel').open = publishMode() === 'github' && !githubSettings();
+    localStorage.setItem('serverMode', serverAvailable ? 'sim' : 'não');
+    $('#keyRow').hidden = !config?.requiresKey;
+  } catch { /* sem rede */ }
+  $('#githubPanel').hidden = serverAvailable;
+  $('#githubPanel').open = !serverAvailable && !githubSettings();
   if (project) refresh();
 }
 

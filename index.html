@@ -15,7 +15,6 @@
   <header>
     <a class="brand" href="#" aria-label="Treinador de Modelos, página inicial">
       <img class="logo" src="brand/zoom-logo.svg" alt="ZOOM education for life" width="118" height="50">
-      <span class="emblem" aria-hidden="true"><img src="brand/clube-inovacao.png" alt=""><span class="chip"></span><span class="orbit"></span><span class="signal"></span></span>
       <span class="title">Treinador de Modelos</span>
     </a>
     <button id="calmButton" class="calm-button" aria-pressed="false">Parar animações</button>
@@ -82,33 +81,48 @@
     <section id="usePanel" class="step panel" aria-labelledby="useTitle">
       <h2 id="useTitle"><span class="number">4</span> Use</h2>
       <p id="useHelp" class="help"></p>
-      <button id="playgroundButton" class="primary wide big" hidden disabled>Enviar para o playground</button>
-      <p id="playgroundStatus" class="help" aria-live="polite" hidden></p>
-      <a id="playgroundLink" class="button primary wide big" target="treinador-playground" hidden>Abrir o playground <span aria-hidden="true">→</span></a>
+
+      <div id="playgroundBox" class="destination" hidden>
+        <h3>No playground</h3>
+        <button id="playgroundButton" class="primary wide big" hidden disabled>Enviar para o playground</button>
+        <p id="playgroundStatus" class="help" aria-live="polite" hidden></p>
+        <a id="playgroundLink" class="button primary wide big" target="treinador-playground" hidden>Abrir o playground <span aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="destination">
+        <h3>No NOUS</h3>
+        <button id="publishButton" class="primary wide big" disabled>Gerar link para o NOUS</button>
+        <p id="publishStatus" class="help" aria-live="polite"></p>
+        <div id="linkBox" hidden>
+          <input id="modelLink" readonly aria-label="Link do modelo">
+          <div class="row">
+            <button id="copyLink" class="primary">Copiar link</button>
+            <button id="shareLink" hidden>Compartilhar</button>
+            <a id="openLink" class="button" target="_blank" rel="noopener">Testar o link</a>
+          </div>
+          <ol class="help">
+            <li>Copie o link.</li>
+            <li>Abra o NOUS e adicione a extensão <strong>TM2Scratch</strong>.</li>
+            <li>No bloco <strong id="nousBlock"></strong>, cole o link.</li>
+            <li>Toque no bloco para carregar o seu modelo.</li>
+          </ol>
+          <a class="button wide" href="https://nous.matatastudio.com/" target="_blank" rel="noopener">Abrir o NOUS <span aria-hidden="true">→</span></a>
+          <button id="publishNewButton" class="wide" hidden disabled>Gerar um link novo</button>
+        </div>
+      </div>
     </section>
 
     <details id="teacher" class="panel">
       <summary>Opções do professor</summary>
 
-      <h3>Link do modelo</h3>
+      <h3>Publicação do link</h3>
       <label id="keyRow" class="field" hidden>Chave de publicação
         <input id="publishKey" type="password" autocomplete="off">
       </label>
-      <button id="publishButton" class="wide" disabled>Gerar link</button>
-      <button id="publishNewButton" class="wide" hidden disabled>Gerar um link novo</button>
-      <p id="publishStatus" class="help" aria-live="polite">Treine o modelo para publicar.</p>
-      <div id="linkBox" hidden>
-        <input id="modelLink" readonly aria-label="Link do modelo">
-        <div class="row">
-          <button id="copyLink">Copiar</button>
-          <button id="shareLink" hidden>Compartilhar</button>
-          <a id="openLink" class="button" target="_blank" rel="noopener">Abrir</a>
-        </div>
-        <details>
-          <summary>Como usar no aplicativo</summary>
-          <pre id="snippet"></pre>
-        </details>
-      </div>
+      <details id="snippetBox">
+        <summary>Código para usar o link em outro aplicativo</summary>
+        <pre id="snippet"></pre>
+      </details>
       <details id="githubPanel">
         <summary>Publicação no GitHub Pages</summary>
         <label class="field">Usuário ou organização

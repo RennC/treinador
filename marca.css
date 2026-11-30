@@ -1,4 +1,4 @@
-/* Assinatura da Zoom, adaptada do zoom-atendimento-mvp (vetor, selo animado e fio colorido),
+/* Assinatura da Zoom, adaptada do zoom-atendimento-mvp (vetor e fio colorido),
    e os enfeites para as crianças. Tudo para quando o aparelho pede menos movimento
    ou quando se toca em "Parar animações". */
 :root { --zoom-blue: #0082c6; --zoom-green: #b2d235; --zoom-yellow: #fed500; --zoom-orange: #f26522; }
@@ -14,23 +14,12 @@ header { position: relative; border-bottom: 0; padding-bottom: 0.9rem; }
 .brand .logo { width: 118px; height: 50px; }
 .brand .title { border: 0; padding: 0; color: var(--navy); font-size: 1.15rem; line-height: 1.2; }
 
-/* Selo com o chip e a órbita animados. */
-.emblem { position: relative; display: inline-block; width: 4.25rem; height: 4.25rem; flex: none; isolation: isolate; }
-.emblem img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.emblem .orbit { position: absolute; inset: -3px; border: 2px solid transparent; border-left-color: var(--zoom-green); border-top-color: var(--zoom-blue); border-radius: 50%; transform: rotate(-20deg); pointer-events: none; }
-.emblem .signal { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; animation: orbit 5.5s linear infinite; }
-.emblem .signal::before { content: ""; position: absolute; width: 8px; height: 8px; top: -3px; left: calc(50% - 4px); border-radius: 50%; background: var(--zoom-orange); box-shadow: 0 0 7px #f2652299; }
-.emblem .chip { position: absolute; left: 27%; top: 30%; width: 46%; height: 36%; border: 1px solid var(--zoom-blue); border-radius: 3px; pointer-events: none; animation: chip 5.5s ease-in-out infinite; }
-.emblem .chip::before, .emblem .chip::after { content: ""; position: absolute; top: 18%; width: 2px; height: 3px; background: #59c9ff; box-shadow: 0 5px #59c9ff, 0 10px var(--zoom-yellow); animation: pins 5.5s ease-in-out infinite; }
-.emblem .chip::before { left: -4px; }
-.emblem .chip::after { right: -4px; animation-delay: 0.2s; }
-
 /* Fio nas quatro cores, com um brilho que passa. */
 .rail { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; overflow: hidden; background: linear-gradient(90deg, var(--zoom-blue) 0 44%, var(--zoom-green) 44% 64%, var(--zoom-yellow) 64% 82%, var(--zoom-orange) 82%); }
 .rail::after { content: ""; position: absolute; left: -60px; width: 50px; height: 100%; background: linear-gradient(90deg, transparent, #fff, transparent); animation: rail 5.5s ease-in-out infinite; }
 .calm-button { font-size: 0.85rem; }
 .project-bar { flex-basis: 100%; }
-#classesPanel { border-top-color: var(--zoom-yellow); }
+#classesPanel { border-top-color: var(--zoom-blue); }
 
 /* ---------- Tela inicial ---------- */
 .hello { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 0.5rem; }
@@ -47,15 +36,16 @@ header { position: relative; border-bottom: 0; padding-bottom: 0.9rem; }
 .type-card.audio .type-action { background: var(--zoom-green); color: var(--text); }
 
 /* ---------- Passos ---------- */
-#classesPanel .number { background: var(--zoom-yellow); }
+/* Z azul, O verde, O amarelo, M laranja: a ordem das letras do logotipo. */
+#classesPanel .number { background: var(--zoom-blue); color: #fff; }
 #trainPanel .number { background: var(--zoom-green); }
-#previewPanel .number { background: var(--zoom-orange); }
-#usePanel .number { background: var(--blue); color: #fff; }
+#previewPanel .number { background: var(--zoom-yellow); }
+#usePanel .number { background: var(--zoom-orange); }
 .number { width: 2.75rem; height: 2.75rem; box-shadow: 0 3px 0 #0003; }
 .step.panel { border-top-width: 8px; border-radius: 1.4rem; }
 #trainPanel { border-top-color: var(--zoom-green); }
-#previewPanel { border-top-color: var(--zoom-orange); }
-#usePanel { border-top-color: var(--zoom-blue); }
+#previewPanel { border-top-color: var(--zoom-yellow); }
+#usePanel { border-top-color: var(--zoom-orange); }
 .class-card { border-radius: 1.2rem; }
 .class-card:nth-child(4n+2) { border-left-color: var(--zoom-orange); }
 .class-card:nth-child(4n+3) { border-left-color: var(--zoom-green); }
@@ -73,9 +63,6 @@ header { position: relative; border-bottom: 0; padding-bottom: 0.9rem; }
 .confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 50; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 3px; animation: fall 2s ease-in forwards; }
 
-@keyframes orbit { to { transform: rotate(360deg); } }
-@keyframes chip { 0%, 100% { border-color: #087eaf; box-shadow: none; } 35%, 65% { border-color: #7cdaff; box-shadow: 0 0 7px #0082c680; } }
-@keyframes pins { 0%, 100% { opacity: 0.35; } 35%, 65% { opacity: 1; } }
 @keyframes rail { 0%, 20% { left: -60px; opacity: 0; } 25%, 85% { opacity: 1; } 100% { left: 110%; opacity: 0; } }
 @keyframes float { 50% { transform: translateY(-8px) rotate(-3deg); } }
 @keyframes wiggle { 25% { transform: rotate(-3deg) scale(1.04); } 75% { transform: rotate(3deg) scale(1.04); } }
@@ -86,6 +73,10 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
 html.calm .confetti { display: none; }
 @media (max-width: 30rem) {
   .brand .logo { width: 92px; height: 39px; }
-  .emblem { width: 3.25rem; height: 3.25rem; }
   .brand .title { display: none; }
 }
+
+/* Etapa 4: cada lugar onde o modelo pode ser usado. */
+.destination { margin-top: 1rem; padding-top: 0.75rem; border-top: 2px solid #c3cdd3; }
+.destination h3 { margin: 0; font-size: 1.1rem; }
+.destination ol { padding-left: 1.4rem; }

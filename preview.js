@@ -13,6 +13,7 @@ try {
   if (!response.ok) throw new Error('modelo não encontrado');
   const engine = engineFor(await response.json());
   $('#previewPanel').dataset.media = engine.media;
+  $('#previewPanel').dataset.type = engine.id;
   let target = null;
   const tester = createTester({ getTarget: () => target, notify: report });
   tester.update();

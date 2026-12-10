@@ -48,7 +48,7 @@ export function createTester({ getTarget, notify, beforeStart = () => {} }) {
         run++;
         update();
       }
-    });
+    }, target.engine.facing);
     active = session;
     $('#previewCamera').hidden = false;
     $('#previewImage').hidden = true;
@@ -63,7 +63,7 @@ export function createTester({ getTarget, notify, beforeStart = () => {} }) {
         showPredictions($('#predictions'), result.predictions);
         drawOverlay($('#overlay'), target.engine, result.pose, target.engine.sampleSize);
       }
-      await new Promise(resolve => setTimeout(resolve, 120));
+      await new Promise(resolve => setTimeout(resolve, target.engine.previewDelay ?? 120));
     }
   }
 
@@ -79,10 +79,9 @@ export function createTester({ getTarget, notify, beforeStart = () => {} }) {
     if (cancel) stopListening();
   }
 
-  $('#previewToggle').onclick = async () => {
-    if (active) return stop();
+  async function start() {
     const target = getTarget();
-    if (!target) return;
+    if (!target || active) return;
     beforeStart();
     notify('');
     const microphone = target.engine.media === 'microphone';
@@ -92,7 +91,9 @@ export function createTester({ getTarget, notify, beforeStart = () => {} }) {
       stop();
       notify(mediaError(error, microphone ? 'microfone' : 'câmera'));
     }
-  };
+  }
+
+  $('#previewToggle').onclick = () => active ? stop() : start();
 
   $('#previewSwitch').onclick = () => switchCamera().catch(error => notify(mediaError(error)));
 
@@ -121,5 +122,5 @@ export function createTester({ getTarget, notify, beforeStart = () => {} }) {
     if (document.hidden && active) stop();
   });
 
-  return { stop, clear, update };
+  return { start, stop, clear, update };
 }

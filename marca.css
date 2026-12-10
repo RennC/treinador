@@ -80,3 +80,41 @@ html.calm .confetti { display: none; }
 .destination { margin-top: 1rem; padding-top: 0.75rem; border-top: 2px solid #c3cdd3; }
 .destination h3 { margin: 0; font-size: 1.1rem; }
 .destination ol { padding-left: 1.4rem; }
+
+/* ---------- Pose: igual ao Teachable Machine ---------- */
+.countdown { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; font-size: 2.5rem; font-weight: 700; color: #fff; text-shadow: 0 2px 8px #000; text-align: center; pointer-events: none; }
+.record-settings input[type="checkbox"] { width: 2.5rem; min-height: 2.5rem; }
+.record-settings .row { justify-content: flex-end; }
+.record-settings input:disabled { opacity: 0.45; }
+#params { margin-top: 0.75rem; }
+#params label { flex-wrap: wrap; }
+.delete-project { display: flex; margin: 0 auto; }
+
+/* Resultado: só as barras, com as cores do Teachable Machine. */
+#previewPanel[data-type="pose"] .winner { display: none; }
+#previewPanel[data-type="pose"] .prediction:nth-child(n) span:first-child { color: #b35c00; }
+#previewPanel[data-type="pose"] .prediction:nth-child(n) .bar { background: #ffece2; }
+#previewPanel[data-type="pose"] .prediction:nth-child(n) .bar i { background: #e67701; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+2) span:first-child { color: #b83257; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+2) .bar { background: #ffe9ec; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+2) .bar i { background: #d84c6f; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+3) span:first-child { color: #6a3fd1; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+3) .bar { background: #efe9fd; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+3) .bar i { background: #794aef; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+4) span:first-child { color: #1967d2; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+4) .bar { background: #e8f0fe; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+4) .bar i { background: #1967d2; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+5) span:first-child { color: #137333; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+5) .bar { background: #e6f4ea; }
+#previewPanel[data-type="pose"] .prediction:nth-child(5n+5) .bar i { background: #188038; }
+
+/* Tela larga (tablet deitado): classes, treino e prévia lado a lado. */
+@media (min-width: 56em) {
+  #editor[data-type="pose"] { max-width: 92rem; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.1fr); grid-template-rows: auto auto 1fr; column-gap: 1rem; align-items: start; }
+  #editor[data-type="pose"] #classesPanel { grid-column: 1; grid-row: 1 / span 3; }
+  #editor[data-type="pose"] #trainPanel { grid-column: 2; grid-row: 1 / span 3; }
+  #editor[data-type="pose"] #previewPanel { grid-column: 3; grid-row: 1; }
+  #editor[data-type="pose"] #usePanel { grid-column: 3; grid-row: 2; }
+  #editor[data-type="pose"] .delete-project { grid-column: 3; grid-row: 3; align-self: start; }
+  #editor[data-type="pose"] .prediction { grid-template-columns: minmax(4rem, 30%) 1fr 3.5rem; }
+}

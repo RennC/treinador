@@ -2,14 +2,29 @@ import { loadScript, loadImage, exportFiles, forEachSample, epochCallbacks } fro
 
 const LIB = 'https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8.6/dist/teachablemachine-pose.min.js';
 const MIN_SCORE = 0.2; // abaixo disso consideramos que não há pessoa na imagem
+// Desenho do esqueleto igual ao do Teachable Machine.
+const KEYPOINT_SCORE = 0.5;
+const SKELETON_COLOR = '#4285F4';
 const load = () => loadScript(LIB);
+
+// Uma só cópia do detector de corpo para a câmera de coleta.
+let tracker = null;
+function loadTracker() {
+  tracker ??= load()
+    .then(() => tmPose.createTeachable({ tfjsVersion: tf.version.tfjs }))
+    .catch(error => {
+      tracker = null;
+      throw error;
+    });
+  return tracker;
+}
+
+// Leituras feitas na gravação, para o treino não precisar olhar as mesmas fotos de novo.
+const readings = new WeakMap();
 
 async function classify(net, canvas) {
   const { pose, posenetOutput } = await net.estimatePose(canvas);
-  return {
-    pose: pose && pose.score >= MIN_SCORE ? pose : null,
-    predictions: await net.predict(posenetOutput),
-  };
+  return { pose, predictions: await net.predict(posenetOutput) };
 }
 
 export default {
@@ -17,15 +32,28 @@ export default {
   title: 'Pose',
   description: 'O computador aprende a reconhecer posições do corpo.',
   media: 'camera',
+  facing: 'user',        // câmera da frente, para a pessoa se ver
+  previewDelay: 20,
+  autoPreview: true,     // o teste liga sozinho ao fim do treino
+  maxSamples: 1000,
   sampleSize: 257,
   params: { epochs: 50, batchSize: 16, learningRate: 0.0001 },
   minimum: () => 5,
-  requirement: 'Tire pelo menos 5 fotos em cada classe, mostrando o corpo.',
+  requirement: 'Grave pelo menos 5 amostras em cada classe, mostrando o corpo.',
   defaultClasses: () => ['Classe 1', 'Classe 2'],
 
   drawPose(context, pose) {
-    tmPose.drawKeypoints(pose.keypoints, 0.5, context);
-    tmPose.drawSkeleton(pose.keypoints, 0.5, context);
+    tmPose.drawKeypoints(pose.keypoints, KEYPOINT_SCORE, context, 4, SKELETON_COLOR, SKELETON_COLOR);
+    tmPose.drawSkeleton(pose.keypoints, KEYPOINT_SCORE, context, 4, SKELETON_COLOR);
+  },
+
+  async track(canvas) {
+    const net = await loadTracker();
+    return net.estimatePose(canvas);
+  },
+
+  remember(sample, { pose, posenetOutput }) {
+    readings.set(sample, { posenetOutput, found: Boolean(pose) && pose.score >= MIN_SCORE });
   },
 
   async train(classes, params, progress) {
@@ -36,9 +64,15 @@ export default {
       net.setLabels(classes.map(c => c.name));
       let withoutPose = 0;
       await forEachSample(classes, progress, async (index, sample) => {
-        const { pose, posenetOutput } = await net.estimatePose(await loadImage(sample));
-        if (!pose || pose.score < MIN_SCORE) withoutPose++;
-        await net.addExample(index, posenetOutput);
+        let reading = readings.get(sample);
+        if (!reading) {
+          // Amostras antigas são só o endereço da imagem; as novas trazem também a miniatura.
+          const { pose, posenetOutput } = await net.estimatePose(await loadImage(sample.image ?? sample));
+          reading = { posenetOutput, found: Boolean(pose) && pose.score >= MIN_SCORE };
+          if (typeof sample === 'object') readings.set(sample, reading);
+        }
+        if (!reading.found) withoutPose++;
+        await net.addExample(index, reading.posenetOutput);
       });
       const last = {};
       await net.train({ ...params, denseUnits: 100 }, epochCallbacks(params.epochs, progress, last));

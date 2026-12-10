@@ -93,6 +93,7 @@ function showProject(next) {
   $('#batchSize').value = project.params.batchSize;
   $('#learningRate').value = project.params.learningRate;
   $('#previewPanel').dataset.media = engine().media;
+  $('#editor').dataset.type = $('#previewPanel').dataset.type = project.type;
   $('#overlay').getContext('2d').clearRect(0, 0, $('#overlay').width, $('#overlay').height);
   updateStatus();
   notify('');
@@ -112,7 +113,7 @@ function showView() {
   }
   $('#home').hidden = editing;
   $('#editor').hidden = $('#projectBar').hidden = !editing;
-  $('#teacher').open = false;
+  $('#params').open = false;
 }
 
 function openEditor() {
@@ -181,6 +182,7 @@ const cardContext = () => ({
   project,
   notify,
   changed: dataChanged,
+  save,
   beforeCapture: () => { stopRecording(); tester.stop(); },
   renamed(cls) {
     // Renomear não exige treinar de novo: o nome só vai no metadata.json.
@@ -269,6 +271,8 @@ async function train() {
     $('#classesPanel').inert = false;
     setBusy(false);
   }
+  // Como no Teachable Machine, o teste começa sozinho quando o treino termina.
+  if (model && engine().autoPreview && location.hash === '#projeto') tester.start();
 }
 
 // ---------- Publicação ----------
@@ -291,7 +295,7 @@ async function publish(asNew) {
   const status = $('#publishStatus');
   if (mode === 'github' && !settings) {
     status.textContent = 'Peça ao professor: falta preencher "Publicação no GitHub Pages" e tocar em Salvar.';
-    $('#teacher').open = $('#githubPanel').open = true;
+    $('#githubPanel').open = true;
     return;
   }
   const previous = asNew ? null : updatableLink();
@@ -306,9 +310,7 @@ async function publish(asNew) {
       const page = await previewPage(new URL('./', location.href).href);
       target.published = await publishToGitHub(files, previous, settings, page);
     } else {
-      const key = $('#publishKey').value.trim();
-      target.published = await publishToServer(files, previous, key);
-      localStorage.setItem('publishKey', key);
+      target.published = await publishToServer(files, previous, localStorage.getItem('publishKey') || '');
     }
     await flush();
     const done = previous ? 'Link atualizado!' : 'Link pronto!';
@@ -326,8 +328,7 @@ async function publish(asNew) {
     }
   } catch (error) {
     if (mode === 'server' && /chave de publicação/i.test(error.message)) {
-      status.textContent = 'Peça ao professor: a chave de publicação está faltando ou incorreta.';
-      $('#teacher').open = true;
+      status.textContent = 'Peça ao professor: abra o Treinador de novo pelo link ou QR code mais recente.';
     } else {
       status.textContent = `Falha ao publicar: ${error.message}`;
     }
@@ -420,7 +421,6 @@ $('#ghSave').onclick = async () => {
     status.textContent = 'Conferindo o repositório…';
     await testGitHub(settings);
     saveGitHubSettings(settings);
-    $('#keyRow').hidden = true;
     status.textContent = `Repositório encontrado. Os links começarão com ${siteUrl(settings)}models/. A permissão de escrita é confirmada na primeira publicação.`;
   } catch (error) {
     status.textContent = `Não foi salvo: ${error.message}`;
@@ -515,6 +515,13 @@ function refresh() {
 
 $('#trainButton').onclick = train;
 for (const id of ['#epochs', '#batchSize', '#learningRate']) $(id).onchange = readParams;
+$('#resetParams').onclick = () => {
+  project.params = { ...engine().params };
+  $('#epochs').value = project.params.epochs;
+  $('#batchSize').value = project.params.batchSize;
+  $('#learningRate').value = project.params.learningRate;
+  save();
+};
 
 $('#addClass').onclick = () => {
   releaseMedia();
@@ -536,6 +543,9 @@ $('.brand').onclick = event => {
   goHome();
 };
 window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#chave=')) {
+    receiveKey();
+  }
   // Durante um treino ou envio, o botão voltar não sai do projeto.
   if (busy && location.hash !== '#projeto') location.hash = 'projeto';
   else showView();
@@ -557,7 +567,16 @@ $('#deleteProject').onclick = async () => {
 window.addEventListener('pagehide', () => { if (saveTimer) flush(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) flush(); });
 
+// O link de apresentação traz a chave de publicação depois do "#", que não é enviado ao servidor.
+function receiveKey() {
+  const shared = location.hash.match(/^#chave=([A-Za-z0-9_-]{16,})$/);
+  if (!shared) return;
+  localStorage.setItem('publishKey', shared[1]);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
 async function start() {
+  receiveKey();
   projects = (await store.all()).sort((a, b) => b.updatedAt - a.updatedAt);
   // Projetos criados antes dos tipos são de imagem.
   for (const item of projects) item.type ??= 'image';
@@ -572,7 +591,6 @@ async function start() {
   }
   navigator.serviceWorker?.register('sw.js').catch(error => console.warn('Sem modo offline:', error));
 
-  $('#publishKey').value = localStorage.getItem('publishKey') || '';
   fillGitHubForm();
   hasPlayground().then(found => {
     playgroundAvailable = found;
@@ -585,7 +603,6 @@ async function start() {
     const config = response.ok ? await response.json() : null;
     serverAvailable = typeof config?.requiresKey === 'boolean';
     localStorage.setItem('serverMode', serverAvailable ? 'sim' : 'não');
-    $('#keyRow').hidden = !config?.requiresKey;
   } catch { /* sem rede */ }
   $('#githubPanel').hidden = serverAvailable;
   $('#githubPanel').open = !serverAvailable && !githubSettings();

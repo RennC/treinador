@@ -1,6 +1,7 @@
 // Cartões de classe: coleta por câmera (imagem e pose) ou por microfone (áudio).
 import { openCamera, closeCamera, switchCamera, grabFrame, fileToCanvas } from './camera.js';
 import { thumbnail } from './engines/audio.js';
+import { poseControls } from './pose-capture.js';
 
 const MAX_SAMPLES = 500;
 
@@ -33,12 +34,15 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Cartões ----------
 
 /**
- * context: { engine, project, notify, changed(), renamed(cls), remove(cls), beforeCapture() }
+ * context: { engine, project, notify, changed(), save(), renamed(cls), remove(cls), beforeCapture() }
  */
 export function classCard(cls, context) {
   const { engine, project, notify } = context;
   const audio = engine.media === 'microphone';
   const noise = audio && project.classes.indexOf(cls) === 0;
+  const pose = engine.id === 'pose';
+  const maximum = engine.maxSamples ?? MAX_SAMPLES;
+  const clear = el('button', { className: 'danger', textContent: 'Apagar todas as amostras', hidden: true });
   const count = el('p', { className: 'count' });
   count.setAttribute('aria-live', 'polite');
   const thumbs = el('div', { className: audio ? 'thumbs audio' : 'thumbs' });
@@ -46,15 +50,15 @@ export function classCard(cls, context) {
   const updateCount = () => {
     const minimum = engine.minimum(project.classes.indexOf(cls));
     const total = cls.samples.length;
-    const missing = minimum - total;
-    count.textContent = missing > 0
-      ? `${missing === 1 ? 'Falta 1 exemplo' : `Faltam ${missing} exemplos`}. Você tem ${total}.`
-      : `✓ ${total} exemplos. Já dá para treinar.`;
-    count.classList.toggle('enough', missing <= 0);
+    const enough = total >= minimum;
+    const unit = pose ? (total === 1 ? 'amostra de pose' : 'amostras de pose') : (total === 1 ? 'exemplo' : 'exemplos');
+    count.textContent = `${enough ? '✓ ' : ''}${total} ${unit}`;
+    count.classList.toggle('enough', enough);
+    clear.hidden = !pose || !total;
   };
 
   const addThumb = sample => {
-    const src = audio ? thumbnail(sample) : sample;
+    const src = audio ? thumbnail(sample) : sample.view ?? sample;
     const button = el('button', { ariaLabel: 'Apagar este exemplo (toque duas vezes)' }, el('img', { src, alt: '' }));
     let timer;
     // Dois toques para excluir, para evitar apagar sem querer.
@@ -74,8 +78,8 @@ export function classCard(cls, context) {
   };
 
   const addSample = sample => {
-    if (cls.samples.length >= MAX_SAMPLES) {
-      notify(`Cada classe aceita até ${MAX_SAMPLES} exemplos.`);
+    if (cls.samples.length >= maximum) {
+      notify(`Cada classe aceita até ${maximum} exemplos.`);
       return false;
     }
     cls.samples.push(sample);
@@ -97,14 +101,24 @@ export function classCard(cls, context) {
     head.append(el('button', { className: 'danger', textContent: 'Apagar classe', onclick: () => context.remove(cls) }));
   }
 
+  clear.onclick = () => {
+    if (!confirm(`Apagar as ${cls.samples.length} amostras de "${cls.name}"?`)) return;
+    cls.samples.length = 0;
+    thumbs.replaceChildren();
+    updateCount();
+    context.changed();
+  };
+
   const controls = audio
     ? audioControls({ context, addSample, noise })
-    : cameraControls({ context, addSample });
+    : pose
+      ? poseControls({ context, addSample })
+      : cameraControls({ context, addSample });
 
   cls.samples.forEach(addThumb);
   updateCount();
   return el('article', { className: 'class-card' }, head,
-    el('div', { className: 'row' }, ...controls.buttons), ...controls.panels, count, thumbs);
+    el('div', { className: 'row' }, ...controls.buttons), ...controls.panels, count, thumbs, clear);
 }
 
 function audioControls({ context, addSample, noise }) {

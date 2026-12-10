@@ -57,6 +57,17 @@
       <progress id="trainProgress" max="1" value="0" aria-label="Andamento do treino" hidden></progress>
       <p id="trainStatus" class="help" aria-live="polite"></p>
       <p id="trainWarning" class="notice inline" hidden></p>
+      <details id="params">
+        <summary>Parâmetros do modelo</summary>
+        <label>Épocas <input id="epochs" type="number" min="1" max="1000" value="50"></label>
+        <label>Tamanho do lote
+          <select id="batchSize">
+            <option>16</option><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option>
+          </select>
+        </label>
+        <label>Taxa de aprendizado <input id="learningRate" type="number" min="0.00001" max="1" step="0.00001" value="0.001"></label>
+        <button id="resetParams" class="wide">Restaurar valores iniciais</button>
+      </details>
     </section>
 
     <section id="previewPanel" class="step panel" aria-labelledby="testTitle">
@@ -108,21 +119,12 @@
           </ol>
           <a class="button wide" href="https://nous.matatastudio.com/" target="_blank" rel="noopener">Abrir o NOUS <span aria-hidden="true">→</span></a>
           <button id="publishNewButton" class="wide" hidden disabled>Gerar um link novo</button>
+          <details id="snippetBox">
+            <summary>Código para usar o link em outro aplicativo</summary>
+            <pre id="snippet"></pre>
+          </details>
         </div>
       </div>
-    </section>
-
-    <details id="teacher" class="panel">
-      <summary>Opções do professor</summary>
-
-      <h3>Publicação do link</h3>
-      <label id="keyRow" class="field" hidden>Chave de publicação
-        <input id="publishKey" type="password" autocomplete="off">
-      </label>
-      <details id="snippetBox">
-        <summary>Código para usar o link em outro aplicativo</summary>
-        <pre id="snippet"></pre>
-      </details>
       <details id="githubPanel">
         <summary>Publicação no GitHub Pages</summary>
         <label class="field">Usuário ou organização
@@ -146,23 +148,11 @@
         </div>
         <p id="ghStatus" class="help" aria-live="polite">O token fica guardado somente neste aparelho.</p>
       </details>
-
-      <h3>Arquivo do modelo</h3>
       <button id="downloadButton" class="wide" hidden disabled>Baixar modelo (arquivo)</button>
       <p id="downloadStatus" class="help" aria-live="polite" hidden></p>
+    </section>
 
-      <h3>Ajustes do treino</h3>
-      <label>Épocas <input id="epochs" type="number" min="1" max="1000" value="50"></label>
-      <label>Tamanho do lote
-        <select id="batchSize">
-          <option>16</option><option>32</option><option>64</option><option>128</option>
-        </select>
-      </label>
-      <label>Taxa de aprendizado <input id="learningRate" type="number" min="0.00001" max="1" step="0.0001" value="0.001"></label>
-
-      <h3>Projeto</h3>
-      <button id="deleteProject" class="danger wide">Excluir este projeto</button>
-    </details>
+    <button id="deleteProject" class="danger delete-project">Excluir este projeto</button>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js" crossorigin="anonymous"></script>

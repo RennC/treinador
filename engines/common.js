@@ -69,10 +69,15 @@ export async function forEachSample(classes, progress, handle) {
   }
 }
 
-export const epochCallbacks = (epochs, progress, last) => ({
-  onEpochEnd: async (epoch, logs) => {
-    Object.assign(last, logs);
-    progress((epoch + 1) / epochs, `Treinando… ${Math.round((epoch + 1) / epochs * 100)}%`);
-    await tf.nextFrame();
-  },
-});
+export const epochCallbacks = (epochs, progress, last) => {
+  const started = Date.now();
+  const two = value => String(value).padStart(2, '0');
+  return {
+    onEpochEnd: async (epoch, logs) => {
+      Object.assign(last, logs);
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      progress((epoch + 1) / epochs, `Treinando… ${two(Math.floor(seconds / 60))}:${two(seconds % 60)} · época ${epoch + 1} de ${epochs}`);
+      await tf.nextFrame();
+    },
+  };
+};

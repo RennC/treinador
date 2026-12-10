@@ -2,6 +2,8 @@
 let stream = null;
 let owner = null;
 let facing = 'environment';
+let preferred = 'environment';
+const chosen = new Map(); // câmera escolhida pela pessoa, para cada preferência inicial
 let mirrored = false;
 let request = 0;
 
@@ -65,8 +67,10 @@ async function attach(video) {
   return true;
 }
 
-export async function openCamera(video, onClose) {
+export async function openCamera(video, onClose, initial = 'environment') {
   closeCamera();
+  preferred = initial;
+  facing = chosen.get(initial) ?? initial;
   const mine = { video, onClose };
   owner = mine;
   try {
@@ -80,6 +84,7 @@ export async function openCamera(video, onClose) {
 export async function switchCamera() {
   if (!owner) return;
   facing = facing === 'environment' ? 'user' : 'environment';
+  chosen.set(preferred, facing);
   try {
     await attach(owner.video);
   } catch (error) {

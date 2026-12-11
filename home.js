@@ -1,50 +1,76 @@
-// Tela inicial: escolha do tipo de projeto e lista dos projetos salvos.
-import { ENGINES } from './engines/index.js';
-import { el } from './cards.js';
-
+// Tela "New Project": abrir arquivo de projeto e escolher o tipo (Image, Audio, Pose).
 const $ = selector => document.querySelector(selector);
 
-const frame = (x, content) => `<g transform="translate(${x} 0)"><rect width="96" height="96" rx="14" fill="#fff"/>${content}</g>`;
-const art = frames => `<svg viewBox="0 0 320 96" aria-hidden="true">${frames.map((content, i) => frame(i * 112, content)).join('')}</svg>`;
+const TYPES = [
+  { id: 'image', title: 'Image Project', text: 'Teach based on images, from files or your webcam.' },
+  { id: 'audio', title: 'Audio Project', text: 'Teach based on one-second-long sounds, from files or your microphone.' },
+  { id: 'pose', title: 'Pose Project', text: 'Teach based on images, from files or your webcam.' },
+];
 
-// Ilustrações próprias de cada tipo (conteúdo fixo, sem dados do usuário).
-const photo = (sun, hill) => `<circle cx="${sun}" cy="30" r="11" fill="#ffd301"/><path d="M10 80 36 48l18 22 12-12 20 22z" fill="${hill}"/>`;
-const person = (leftArm, rightArm) => `<g fill="none" stroke="#212529" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-<path d="M48 36v26M48 62 36 84M48 62l12 22"/><path d="${leftArm}"/><path d="${rightArm}"/></g>
-<circle cx="48" cy="22" r="9" fill="#ea590c"/><circle cx="48" cy="40" r="4" fill="#007ec2"/><circle cx="48" cy="62" r="4" fill="#007ec2"/>`;
-const wave = (heights, color) => heights.map((h, i) =>
-  `<rect x="${14 + i * 10}" y="${48 - h / 2}" width="6" height="${h}" rx="3" fill="${color}"/>`).join('');
+// Ilustrações próprias (conteúdo fixo): três quadros por tipo, como a faixa de exemplos do TM.
+const tile = (background, content) =>
+  `<svg viewBox="0 0 110 110" aria-hidden="true"><rect width="110" height="110" fill="${background}"/>${content}</svg>`;
 
-const TITLE = { image: 'Imagens', pose: 'Poses', audio: 'Sons' };
+const object = (shape, color) => ({
+  mug: `<rect x="34" y="42" width="34" height="40" rx="5" fill="${color}"/><path d="M68 52h6a8 8 0 0 1 0 16h-6" stroke="${color}" stroke-width="5" fill="none"/>`,
+  ball: `<circle cx="55" cy="60" r="24" fill="${color}"/><path d="M33 52q22 12 44 0M40 78q15-20 30 0" stroke="#fff" stroke-width="3" fill="none"/>`,
+  plant: `<path d="M42 70h26l-4 20H46z" fill="#a0522d"/><path d="M55 70V44M55 54q-14-2-16-16 14 0 16 16M55 48q12-4 16-16-14 0-16 16" stroke="${color}" stroke-width="4" fill="${color}"/>`,
+})[shape];
 
-const ART = {
-  image: art([photo(66, '#007ec2'), photo(30, '#ea590c'), photo(54, '#00679e')]),
-  pose: art([person('M48 42 30 56 24 70', 'M48 42 66 56 72 70'), person('M48 42 28 40 18 26', 'M48 42 68 40 78 26'),
-    person('M48 42 28 42 14 42', 'M48 42 66 56 72 70')]),
-  audio: art([wave([14, 30, 52, 70, 44, 26, 16], '#007ec2'), wave([40, 62, 28, 48, 72, 34, 20], '#ea590c'),
-    wave([10, 16, 12, 18, 12, 16, 10], '#00679e')]),
+const spectrogram = seed => {
+  let bars = '';
+  for (let x = 0; x < 110; x += 5) {
+    const h = 20 + ((x * seed) % 60);
+    bars += `<rect x="${x}" y="${110 - h}" width="4" height="${h}" fill="#4f79c9" opacity=".75"/>`
+      + `<rect x="${x}" y="${110 - h / 2}" width="4" height="${h / 4}" fill="#f2a679"/>`;
+  }
+  return bars;
 };
 
-export function renderHome({ projects, onCreate, onOpen }) {
-  $('#typeList').replaceChildren(...Object.values(ENGINES).map(engine => {
-    const picture = el('span', { className: 'art' });
-    picture.innerHTML = ART[engine.id];
-    const button = el('button', { className: `type-card ${engine.id}` }, picture,
-      el('span', { className: 'type-title', textContent: TITLE[engine.id] }),
-      el('span', { className: 'type-text', textContent: engine.description }),
-      el('span', { className: 'type-action', textContent: 'Começar' }));
-    button.onclick = () => onCreate(engine.id);
-    return button;
+const skeleton = (leftArm, rightArm) => `<g stroke="#1967d2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M55 40v28M55 68 45 94M55 68l10 26"/><path d="${leftArm}"/><path d="${rightArm}"/></g>
+<circle cx="55" cy="28" r="9" fill="#fbbc04"/>`;
+
+const ART = {
+  image: [tile('#fde7c8', object('mug', '#1967d2')), tile('#d7ecd9', object('ball', '#ea4335')), tile('#e3dcf3', object('plant', '#34a853'))],
+  audio: [tile('#1b2440', spectrogram(7)), tile('#1b2440', spectrogram(13)), tile('#1b2440', spectrogram(3))],
+  pose: [tile('#dfe9f5', skeleton('M55 46 40 58 36 72', 'M55 46 70 58 74 72')),
+    tile('#dfe9f5', skeleton('M55 46 38 40 30 26', 'M55 46 72 40 80 26')),
+    tile('#dfe9f5', skeleton('M55 46 36 46 20 46', 'M55 46 70 58 74 72'))],
+};
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+let rendered = false;
+
+export function renderHome({ onCreate, onOpenFile }) {
+  if (rendered) return;
+  rendered = true;
+
+  const dialog = $('#imageModelDialog');
+  $('#typeList').replaceChildren(...TYPES.map(type => {
+    const art = el('span', { className: 'art' });
+    art.innerHTML = ART[type.id].join('');
+    const card = el('button', { className: 'type-card' }, art,
+      el('h3', { textContent: type.title }), el('p', { textContent: type.text }));
+    card.onclick = () => type.id === 'image' ? dialog.showModal() : onCreate(type.id);
+    return card;
   }));
 
-  $('#recent').hidden = !projects.length;
-  const recent = [...projects].sort((a, b) => b.updatedAt - a.updatedAt);
-  $('#recentList').replaceChildren(...recent.map(project => {
-    const total = project.classes.reduce((sum, c) => sum + c.samples.length, 0);
-    const button = el('button', { className: `recent-card ${project.type}` },
-      el('strong', { textContent: project.name }),
-      el('span', { className: 'help', textContent: `${TITLE[project.type]} · ${total === 1 ? '1 exemplo' : `${total} exemplos`}` }));
-    button.onclick = () => onOpen(project);
-    return button;
-  }));
+  $('#standardImageModel').onclick = () => {
+    dialog.close();
+    onCreate('image');
+  };
+
+  const input = $('#projectFile');
+  $('#openFileButton').onclick = () => input.click();
+  input.onchange = () => {
+    const [file] = input.files;
+    input.value = '';
+    if (file) onOpenFile(file);
+  };
 }

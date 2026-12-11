@@ -1,159 +1,168 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#00679e">
-  <title>Treinador de Modelos · Zoom Education</title>
+  <meta name="theme-color" content="#e8eaed">
+  <title>Zoom Treinador</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&amp;display=swap" crossorigin="anonymous">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="marca.css">
+  <link rel="stylesheet" href="tm.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="#" aria-label="Treinador de Modelos, página inicial">
-      <img class="logo" src="brand/zoom-logo.svg" alt="ZOOM education for life" width="118" height="50">
-      <span class="title">Treinador de Modelos</span>
-    </a>
-    <button id="calmButton" class="calm-button" aria-pressed="false">Parar animações</button>
-    <div class="project-bar" id="projectBar" hidden>
-      <button id="homeButton"><span aria-hidden="true">←</span> Início</button>
-      <label class="project-name">Nome do projeto
-        <input id="projectName" maxlength="60">
-      </label>
-    </div>
-    <div class="rail" aria-hidden="true"></div>
+  <header class="tm-header">
+    <button id="menuButton" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><i data-icon="menu"></i></button>
+    <a id="brand" href="#/">Zoom Treinador</a>
   </header>
+
+  <nav id="drawer" aria-label="Main menu" hidden>
+    <ul>
+      <li><button id="menuNew"><i data-icon="plus"></i>New Project</button></li>
+    </ul>
+    <ul>
+      <li><button id="menuOpen"><i data-icon="folder"></i>Open project from file</button></li>
+      <li><button id="menuDownload" disabled><i data-icon="download"></i>Download project as file</button></li>
+    </ul>
+    <ul>
+      <li><button id="menuAbout"><i data-icon="info"></i>About</button></li>
+      <li><button disabled><i data-icon="help"></i>FAQ</button></li>
+    </ul>
+    <ul>
+      <li><button disabled><i data-icon="play"></i>1. Gather samples</button></li>
+      <li><button disabled><i data-icon="play"></i>2. Train your model</button></li>
+      <li><button disabled><i data-icon="play"></i>3. Export your model</button></li>
+    </ul>
+  </nav>
+  <input id="projectFile" type="file" accept=".json,application/json" hidden>
 
   <div id="notice" class="notice" role="alert" hidden></div>
 
-  <main id="home" class="page" hidden>
-    <div class="hello">
-      <svg viewBox="0 0 80 80" aria-hidden="true"><rect x="37" y="2" width="6" height="14" fill="#1b3766"/><circle cx="40" cy="6" r="6" fill="#fed500"/><rect x="8" y="14" width="64" height="60" rx="16" fill="#0082c6"/><circle cx="28" cy="40" r="9" fill="#fff"/><circle cx="52" cy="40" r="9" fill="#fff"/><circle cx="28" cy="40" r="4" fill="#1a1d20"/><circle cx="52" cy="40" r="4" fill="#1a1d20"/><path d="M26 58q14 10 28 0" stroke="#fed500" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
-      <p class="bubble">Oi! Vamos aprender juntos?</p>
+  <main id="home" hidden>
+    <h1>New Project</h1>
+    <div class="open-row">
+      <button id="openFileButton" class="white-button"><i data-icon="folder"></i>Open an existing project from a file.</button>
     </div>
-    <h1>O que você quer ensinar ao computador?</h1>
-    <p class="lead">Escolha uma opção para começar.</p>
     <div id="typeList" class="type-list"></div>
-    <section id="recent" aria-labelledby="recentTitle" hidden>
-      <h2 id="recentTitle">Continuar um projeto</h2>
-      <div id="recentList" class="recent-list"></div>
-    </section>
+    <div class="coming-soon">
+      <h3>More coming soon</h3>
+      <p>More models will appear here as they’re developed.</p>
+    </div>
   </main>
 
-  <main id="editor" class="page" hidden>
-    <section id="classesPanel" class="step panel" aria-labelledby="classesTitle">
-      <h2 id="classesTitle"><span class="number">1</span> Ensine <span class="done" hidden>✓ Pronto</span></h2>
-      <p class="help">Cada <strong>classe</strong> é uma coisa que o computador vai aprender. Dê um nome e junte exemplos de cada uma.</p>
+  <main id="about" hidden>
+    <article class="about-card">
+      <h1>About</h1>
+      <p><strong>Zoom Treinador</strong> lets you teach a computer to recognize your own images, sounds and poses, right in the browser. Nothing is uploaded until you choose “Upload my model”.</p>
+      <p>Projects are not saved automatically. Use “Download project as file” in the menu to keep your work.</p>
+      <h2>Credits</h2>
+      <ul>
+        <li>Image and pose libraries <a href="https://github.com/googlecreativelab/teachablemachine-community" target="_blank" rel="noopener"><code>@teachablemachine/image</code> and <code>@teachablemachine/pose</code></a> by Google, Apache License 2.0.</li>
+        <li><a href="https://github.com/tensorflow/tfjs" target="_blank" rel="noopener">TensorFlow.js</a> and <a href="https://github.com/tensorflow/tfjs-models/tree/master/speech-commands" target="_blank" rel="noopener">Speech Commands</a> by Google, Apache License 2.0.</li>
+      </ul>
+      <p class="muted">Zoom Treinador is made by Zoom Education. It is not affiliated with or endorsed by Google.</p>
+      <a class="white-button" href="#/">Back</a>
+    </article>
+  </main>
+
+  <main id="editor" hidden>
+    <svg id="links" aria-hidden="true"></svg>
+    <section id="classColumn" aria-label="Classes">
       <div id="classList"></div>
-      <button id="addClass" class="wide dashed">+ Nova classe</button>
+      <button id="addClass" class="add-class"><i data-icon="plus-box"></i>Add a class</button>
     </section>
 
-    <section id="trainPanel" class="step panel" aria-labelledby="trainTitle">
-      <h2 id="trainTitle"><span class="number">2</span> Treine <span class="done" hidden>✓ Pronto</span></h2>
-      <button id="trainButton" class="primary wide big">Treinar</button>
-      <progress id="trainProgress" max="1" value="0" aria-label="Andamento do treino" hidden></progress>
-      <p id="trainStatus" class="help" aria-live="polite"></p>
-      <p id="trainWarning" class="notice inline" hidden></p>
-      <details id="params">
-        <summary>Parâmetros do modelo</summary>
-        <label>Épocas <input id="epochs" type="number" min="1" max="1000" value="50"></label>
-        <label>Tamanho do lote
-          <select id="batchSize">
-            <option>16</option><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option>
-          </select>
-        </label>
-        <label>Taxa de aprendizado <input id="learningRate" type="number" min="0.00001" max="1" step="0.00001" value="0.001"></label>
-        <button id="resetParams" class="wide">Restaurar valores iniciais</button>
-      </details>
-    </section>
+    <!-- Training e Preview ficam no meio da tela enquanto a lista de classes rola, como no TM. -->
+    <div class="stage">
+      <!-- Conteúdo montado por training-card.js -->
+      <section id="trainingCard" class="card" aria-labelledby="trainTitle"></section>
+    </div>
 
-    <section id="previewPanel" class="step panel" aria-labelledby="testTitle">
-      <h2 id="testTitle"><span class="number">3</span> Teste</h2>
-      <div id="previewCamera" class="camera" hidden>
-        <video playsinline muted autoplay aria-label="Imagem da câmera"></video>
-        <canvas id="overlay"></canvas>
-      </div>
-      <img id="previewImage" class="preview-image" alt="Foto testada" hidden>
-      <p id="listening" class="help" hidden>Ouvindo… o resultado aparece em cerca de 1 segundo.</p>
-      <div class="row">
-        <button id="previewToggle" class="primary" disabled>Ligar câmera</button>
-        <button id="previewSwitch" hidden>Trocar câmera</button>
-        <label class="button disabled" id="previewFileLabel" tabindex="0">Testar uma foto
-          <input id="previewFile" type="file" accept="image/*" hidden disabled>
-        </label>
-      </div>
-      <p id="winner" class="winner" aria-live="polite"></p>
-      <div id="predictions"></div>
-    </section>
-
-    <section id="usePanel" class="step panel" aria-labelledby="useTitle">
-      <h2 id="useTitle"><span class="number">4</span> Use</h2>
-      <p id="useHelp" class="help"></p>
-
-      <div id="playgroundBox" class="destination" hidden>
-        <h3>No playground</h3>
-        <button id="playgroundButton" class="primary wide big" hidden disabled>Enviar para o playground</button>
-        <p id="playgroundStatus" class="help" aria-live="polite" hidden></p>
-        <a id="playgroundLink" class="button primary wide big" target="treinador-playground" hidden>Abrir o playground <span aria-hidden="true">→</span></a>
-      </div>
-
-      <div class="destination">
-        <h3>No NOUS</h3>
-        <button id="publishButton" class="primary wide big" disabled>Gerar link para o NOUS</button>
-        <p id="publishStatus" class="help" aria-live="polite"></p>
-        <div id="linkBox" hidden>
-          <input id="modelLink" readonly aria-label="Link do modelo">
-          <div class="row">
-            <button id="copyLink" class="primary">Copiar link</button>
-            <button id="shareLink" hidden>Compartilhar</button>
-            <a id="openLink" class="button" target="_blank" rel="noopener">Testar o link</a>
-          </div>
-          <ol class="help">
-            <li>Copie o link.</li>
-            <li>Abra o NOUS e adicione a extensão <strong>TM2Scratch</strong>.</li>
-            <li>No bloco <strong id="nousBlock"></strong>, cole o link.</li>
-            <li>Toque no bloco para carregar o seu modelo.</li>
-          </ol>
-          <a class="button wide" href="https://nous.matatastudio.com/" target="_blank" rel="noopener">Abrir o NOUS <span aria-hidden="true">→</span></a>
-          <button id="publishNewButton" class="wide" hidden disabled>Gerar um link novo</button>
-          <details id="snippetBox">
-            <summary>Código para usar o link em outro aplicativo</summary>
-            <pre id="snippet"></pre>
-          </details>
+    <div class="stage">
+      <section id="previewCard" class="card" aria-labelledby="previewTitle">
+        <div class="card-head">
+          <h2 id="previewTitle">Preview</h2>
+          <button id="exportButton" class="gray-button" disabled><i data-icon="export"></i>Export Model</button>
         </div>
-      </div>
-      <details id="githubPanel">
-        <summary>Publicação no GitHub Pages</summary>
-        <label class="field">Usuário ou organização
-          <input id="ghOwner" autocomplete="off" autocapitalize="off" spellcheck="false">
-        </label>
-        <label class="field">Repositório dos modelos
-          <input id="ghRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="modelos">
-        </label>
-        <label class="field">Branch
-          <input id="ghBranch" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="main">
-        </label>
-        <label class="field">Token de acesso
-          <input id="ghToken" type="password" autocomplete="off">
-        </label>
-        <label class="field">Endereço do site (opcional)
-          <input id="ghSite" type="url" autocomplete="off" placeholder="Só para domínio próprio">
-        </label>
-        <div class="row">
-          <button id="ghSave">Salvar e testar</button>
-          <button id="ghForget" class="danger">Esquecer token</button>
-        </div>
-        <p id="ghStatus" class="help" aria-live="polite">O token fica guardado somente neste aparelho.</p>
-      </details>
-      <button id="downloadButton" class="wide" hidden disabled>Baixar modelo (arquivo)</button>
-      <p id="downloadStatus" class="help" aria-live="polite" hidden></p>
-    </section>
-
-    <button id="deleteProject" class="danger delete-project">Excluir este projeto</button>
+        <!-- Conteúdo montado por tester.js -->
+        <div id="tester"></div>
+      </section>
+    </div>
   </main>
+
+  <dialog id="imageModelDialog" aria-labelledby="imageModelTitle">
+    <div class="dialog-head">
+      <h1 id="imageModelTitle">New Image Project</h1>
+      <button class="icon-button" data-close aria-label="Close"><i data-icon="close"></i></button>
+    </div>
+    <div class="model-options">
+      <button id="standardImageModel" class="model-option selected">
+        <strong>Standard image model</strong>
+        <span class="best">Best for most uses</span>
+        <span>224x224px color images</span>
+        <span>Export to TensorFlow, TFLite, and TF.js</span>
+        <span>Model size: around 5mb</span>
+      </button>
+      <button class="model-option" disabled>
+        <strong>Embedded image model</strong>
+        <span class="best">Best for microcontrollers</span>
+        <span>96x96px greyscale images</span>
+        <span>Export to TFLite for Microcontrollers, TFLite, and TF.js</span>
+        <span>Model size: around 500kb</span>
+        <span class="muted">Not available in this version.</span>
+      </button>
+    </div>
+  </dialog>
+
+  <dialog id="exportDialog" aria-labelledby="exportTitle">
+    <div class="export-header">
+      <div class="export-title">
+        <h1 id="exportTitle">Export your model to use it in projects.</h1>
+        <button class="icon-button" id="exportClose" aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div class="export-tabs" role="tablist">
+        <button type="button" role="tab" data-panel="tfjs" aria-selected="true">Tensorflow.js</button>
+        <button type="button" role="tab" data-panel="tf" aria-selected="false">Tensorflow</button>
+        <button type="button" role="tab" data-panel="tflite" aria-selected="false">Tensorflow Lite</button>
+      </div>
+    </div>
+    <div class="export-body">
+      <section data-panel="tfjs">
+        <p>Export your model:</p>
+        <div class="export-options">
+          <label class="radio"><input type="radio" name="exportMode" value="upload" checked><span>Upload (shareable link)</span></label>
+          <label class="radio"><input type="radio" name="exportMode" value="download"><span>Download</span></label>
+          <button type="button" id="exportAction" class="export-action"><i data-icon="upload"></i><span>Upload my model</span></button>
+        </div>
+        <p id="exportStatus" class="export-status" aria-live="polite"></p>
+        <div id="linkBox">
+          <p>Your sharable link:</p>
+          <div class="link-row">
+            <div id="modelLink" class="model-link" aria-label="Your sharable link"></div>
+            <button type="button" id="copyLink" class="copy-button">Copy</button>
+          </div>
+          <p class="export-note">When you upload your model, Zoom Treinador hosts it at this link.</p>
+        </div>
+        <p>Code snippets to use your model:</p>
+        <div class="snippet-tabs" role="tablist">
+          <button type="button" role="tab" data-snippet="javascript" aria-selected="true">Javascript</button>
+          <button type="button" role="tab" data-snippet="p5" aria-selected="false">p5.js</button>
+        </div>
+        <p id="snippetIntro"></p>
+        <div class="snippet-box">
+          <button type="button" id="copySnippet" class="copy-button">Copy</button>
+          <pre><code id="snippet"></code></pre>
+        </div>
+      </section>
+      <section data-panel="tf" hidden><p class="export-note">Not available in this version.</p></section>
+      <section data-panel="tflite" hidden><p class="export-note">Not available in this version.</p></section>
+    </div>
+  </dialog>
+
+  <footer class="tm-footer">
+    <label class="language"><i data-icon="globe"></i><span class="visually-hidden">Select a language</span>
+      <select id="language"><option>English</option></select>
+    </label>
+  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js" crossorigin="anonymous"></script>
   <script type="module" src="app.js"></script>

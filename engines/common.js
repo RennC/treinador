@@ -1,6 +1,16 @@
 // Funções compartilhadas pelos três tipos de projeto.
 const loaded = new Map();
 
+// Textos do cartão Training, iguais aos do TM.
+export const DOWNLOADING = 'The training model is downloading. Please wait...';
+export const PREPARING = 'Preparing training data...';
+
+// Bibliotecas dos códigos da janela "Export Model" (versões fixas: as de "latest" podem deixar de funcionar).
+export const TFJS = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js';
+export const P5_SCRIPTS = `<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/0.9.0/p5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/0.9.0/addons/p5.dom.min.js"></script>
+<script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>`;
+
 export function loadScript(url) {
   if (!loaded.has(url)) {
     loaded.set(url, new Promise((resolve, reject) => {
@@ -11,7 +21,7 @@ export function loadScript(url) {
       script.onerror = () => {
         loaded.delete(url);
         script.remove();
-        reject(new Error('Não consegui carregar. Verifique a internet e tente de novo.'));
+        reject(new Error('Could not load the training library. Check your internet connection and try again.'));
       };
       document.head.append(script);
     }));
@@ -23,7 +33,7 @@ export function loadScript(url) {
 export const loadImage = src => new Promise((resolve, reject) => {
   const image = new Image();
   image.onload = () => resolve(image);
-  image.onerror = () => reject(new Error('Um exemplo salvo está com defeito. Apague e junte de novo.'));
+  image.onerror = () => reject(new Error('A sample is damaged. Delete it and add it again.'));
   image.src = src;
 });
 
@@ -62,22 +72,30 @@ export async function forEachSample(classes, progress, handle) {
     for (const sample of cls.samples) {
       await handle(index, sample);
       if (++done % 5 === 0 || done === total) {
-        progress(done / total, `Olhando os exemplos: ${done} de ${total}`);
+        progress(done / total, PREPARING);
         await new Promise(resolve => setTimeout(resolve));
       }
     }
   }
 }
 
-export const epochCallbacks = (epochs, progress, last) => {
-  const started = Date.now();
+// "MM:SS - época / épocas", como o TM mostra abaixo do botão durante o treino.
+export const epochText = (milliseconds, epoch, epochs) => {
+  const seconds = Math.floor(milliseconds / 1000);
   const two = value => String(value).padStart(2, '0');
+  return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)} - ${epoch} / ${epochs}`;
+};
+
+// `history` (opcional): recebe { epoch, acc, loss, val_acc, val_loss } a cada época (epoch começa em 0, como no TF.js),
+// para os gráficos do "Under the hood".
+export const epochCallbacks = (epochs, progress, last, history) => {
+  const started = Date.now();
   return {
-    onEpochEnd: async (epoch, logs) => {
+    onEpochEnd: async (epoch, logs = {}) => {
       Object.assign(last, logs);
-      const seconds = Math.floor((Date.now() - started) / 1000);
-      progress((epoch + 1) / epochs, `Treinando… ${two(Math.floor(seconds / 60))}:${two(seconds % 60)} · época ${epoch + 1} de ${epochs}`);
-      await tf.nextFrame();
+      history?.push({ epoch, acc: logs.acc, loss: logs.loss, val_acc: logs.val_acc, val_loss: logs.val_loss });
+      progress((epoch + 1) / epochs, epochText(Date.now() - started, epoch + 1, epochs), { epoch: epoch + 1, epochs, started });
+      await globalThis.tf?.nextFrame();
     },
   };
 };

@@ -1,4 +1,15 @@
-import { loadScript, exportFiles, epochCallbacks } from './common.js';
+// Spike (Tarefa 3), feito pelo código-fonte de speech-commands 0.4.0 (dist/speech-commands.js), sem microfone:
+// collectExample(word, { durationSec }) FUNCIONA como gravação contínua.
+//  - linhas 1676-1687: durationSec vira numFramesPerSpectrogram = ceil(durationSec / (fftSize / sampleRateHz)),
+//    ou seja, 2 s => 87 frames e 20 s => 862 frames (fftSize 1024, 44100 Hz); durationMultiplier também existe.
+//  - linhas 1819-1827: esse número entra no BrowserFftFeatureExtractor, que devolve UM espectrograma com todos os frames.
+//  - linhas 1757-1762: o resultado (data + frameSize) é guardado no dataset e devolvido; fica normalizado no conjunto todo.
+// Conferido só no código: o teste ao vivo com microfone NÃO foi feito (a Tarefa 6 deve confirmar no navegador).
+// A biblioteca não tem cancelamento nem progresso; por isso recordFor usa tempo-limite, cancelRecording() e um relógio.
+import { loadScript, exportFiles, epochCallbacks, DOWNLOADING, PREPARING, TFJS, P5_SCRIPTS } from './common.js';
+import { splitSpectrogram, NOISE_SECONDS, CLASS_SECONDS } from './audio-split.js';
+
+export { splitSpectrogram, NOISE_SECONDS, CLASS_SECONDS };
 
 const LIB = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js';
 export const NOISE = 'Background Noise';
@@ -9,12 +20,15 @@ let basePromise = null;
 let recorder = null;
 let queue = Promise.resolve(); // uma gravação por vez
 let counter = 0;
+let frames = 43; // frames de 1 s do modelo base; atualizado quando o modelo carrega
+let abortCurrent = null; // interrompe a gravação em andamento
 
 function loadBase() {
   basePromise ??= (async () => {
     await loadScript(LIB);
     const base = speechCommands.create('BROWSER_FFT');
     await base.ensureModelLoaded();
+    frames = base.modelInputShape()[1];
     return base;
   })().catch(error => {
     basePromise = null;
@@ -25,34 +39,64 @@ function loadBase() {
 
 function assertMicrophone() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error('O microfone exige HTTPS (ou localhost).');
+    throw new Error('Your microphone needs a secure (https://) address. Open Zoom Treinador from an https:// link.');
   }
 }
 
-async function recordOne() {
+// Pede o microfone e o solta em seguida: a permissão é pedida aqui, fora do relógio da gravação.
+export async function checkMicrophone() {
   assertMicrophone();
-  const base = await loadBase();
-  recorder ??= base.createTransfer(`recorder${++counter}`);
-  const current = recorder;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  stream.getTracks().forEach(track => track.stop());
+}
+
+const cancelError = () => Object.assign(new Error('Recording cancelled.'), { name: 'AbortError' });
+
+async function recordOne(seconds, onProgress) {
+  // cancelRecording() vale desde já: carregar o modelo e pedir o microfone também são interrompidos.
+  let abort;
+  const cancelled = new Promise((resolve, reject) => { abort = () => reject(cancelError()); });
+  cancelled.catch(() => {});
+  abortCurrent = abort;
+  let base = null;
+  let current = null;
   let timer;
+  let ticker;
   try {
+    base = await Promise.race([loadBase(), cancelled]);
+    await Promise.race([checkMicrophone(), cancelled]);
+    recorder ??= base.createTransfer(`recorder${++counter}`);
+    current = recorder;
+    // O tempo-limite e o progresso começam depois da permissão e do carregamento do modelo.
+    const started = Date.now();
+    if (onProgress) {
+      ticker = setInterval(() => onProgress(Math.min(0.99, (Date.now() - started) / (seconds * 1000))), 100);
+    }
     await Promise.race([
-      current.collectExample('sample'),
+      current.collectExample('sample', { durationSec: seconds }),
       new Promise((resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('O microfone não está enviando som. Verifique se ele está livre e ligado.')), RECORD_TIMEOUT);
+        timer = setTimeout(() => reject(new Error('Your microphone is not sending any sound. Make sure it is on and not used by another app.')),
+          RECORD_TIMEOUT + seconds * 1000);
       }),
+      cancelled,
     ]);
   } catch (error) {
-    // Descarta o gravador travado para a próxima tentativa começar do zero.
-    current.audioDataExtractor?.stop().catch(() => {});
-    delete base.transferRecognizers[current.name];
-    recorder = null;
+    // Descarta o gravador travado ou interrompido: nada parcial é entregue e a próxima tentativa começa do zero.
+    if (current) {
+      current.audioDataExtractor?.stop().catch(() => {});
+      current.streaming = false;
+      delete base.transferRecognizers[current.name];
+      recorder = null;
+    }
     throw error;
   } finally {
     clearTimeout(timer);
+    clearInterval(ticker);
+    if (abortCurrent === abort) abortCurrent = null;
   }
   const { spectrogram } = current.getExamples('sample').at(-1).example;
   current.clearExamples();
+  onProgress?.(1);
   return { data: Float32Array.from(spectrogram.data), frameSize: spectrogram.frameSize };
 }
 
@@ -112,22 +156,31 @@ export function thumbnail({ data, frameSize }) {
 
 export default {
   id: 'audio',
-  title: 'Áudio',
-  description: 'O computador aprende a reconhecer palavras, palmas e outros sons.',
   media: 'microphone',
   params: { epochs: 50, batchSize: 16, learningRate: 0.001 },
   minimum: index => index === 0 ? 20 : 8,
-  requirement: 'Grave 20 vezes o som do ambiente e 8 vezes cada outra classe.',
-  defaultClasses: () => [NOISE, 'Classe 2'],
 
-  record() {
-    const result = queue.then(recordOne);
+  // Grava `seconds` (> 0) seguidos e devolve UM espectrograma; use splitSpectrogram(resultado, framesPerSample) para cortar em 1 s.
+  // Rejeita (nunca devolve dado parcial) se o microfone travar, falhar ou cancelRecording() for chamado.
+  recordFor(seconds, onProgress) {
+    if (!(seconds > 0) || !Number.isFinite(seconds)) {
+      return Promise.reject(new RangeError(`recordFor needs a duration in seconds greater than 0 (got ${seconds}).`));
+    }
+    const result = queue.then(() => recordOne(seconds, onProgress));
     queue = result.catch(() => {});
     return result;
   },
 
-  async train(classes, params, progress) {
-    progress(null, 'Carregando o modelo de áudio…');
+  // Interrompe a gravação em andamento (a promessa de recordFor rejeita com AbortError).
+  // Chamadas ainda na fila não são atingidas: quem grava guarda o próprio "cancelado" (mic-recording.js).
+  cancelRecording() {
+    abortCurrent?.();
+  },
+
+  get framesPerSample() { return frames; },
+
+  async train(classes, params, progress, history) {
+    progress(null, DOWNLOADING);
     const base = await loadBase();
     const name = `model${++counter}`;
     const net = base.createTransfer(name);
@@ -136,6 +189,7 @@ export default {
       delete base.transferRecognizers[name];
     };
     try {
+      progress(null, PREPARING);
       // A biblioteca ordena os rótulos em ordem alfabética; chaves numéricas mantêm a ordem das classes.
       const labels = classes.map(c => c.name);
       classes.forEach((cls, index) => {
@@ -146,14 +200,13 @@ export default {
       net.collateTransferWords();
       const last = {};
       const optimizer = tf.train.adam(params.learningRate);
-      progress(0, 'Treinando…');
       try {
         await net.train({
           epochs: params.epochs,
           batchSize: params.batchSize,
           validationSplit: 0.15,
           optimizer,
-          callback: epochCallbacks(params.epochs, progress, last),
+          callback: epochCallbacks(params.epochs, progress, last, history),
         });
       } finally {
         optimizer.dispose();
@@ -181,16 +234,110 @@ export default {
     return { labels: net.wordLabels(), listen: listener(net, () => net.wordLabels()) };
   },
 
-  snippet: url => `<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+  // Códigos da janela "Export Model", no formato dos do TM (versões fixas, sem o nome do TM).
+  snippets: {
+    javascript: url => `<div>Zoom Treinador Audio Model</div>
+<button type="button" onclick="init()">Start</button>
+<div id="label-container"></div>
+<script src="${TFJS}"></script>
 <script src="${LIB}"></script>
-<script>
-  const URL_MODELO = "${url}";
-  async function ouvir(aoReconhecer) {
-    const modelo = speechCommands.create("BROWSER_FFT", undefined,
-      URL_MODELO + "model.json", URL_MODELO + "metadata.json");
-    await modelo.ensureModelLoaded();
-    modelo.listen(async ({ scores }) => aoReconhecer(modelo.wordLabels(), scores),
-      { probabilityThreshold: 0.75, overlapFactor: 0.5 });
+
+<script type="text/javascript">
+    // more documentation available at
+    // https://github.com/tensorflow/tfjs-models/tree/master/speech-commands
+
+    // the link to your model provided by the Zoom Treinador export panel
+    const URL = "${url}";
+
+    async function createModel() {
+        const checkpointURL = URL + "model.json"; // model topology
+        const metadataURL = URL + "metadata.json"; // model metadata
+
+        const recognizer = speechCommands.create(
+            "BROWSER_FFT", // fourier transform type, not useful to change
+            undefined, // speech commands vocabulary feature, not useful for your models
+            checkpointURL,
+            metadataURL);
+
+        // check that model and metadata are loaded via HTTPS requests.
+        await recognizer.ensureModelLoaded();
+
+        return recognizer;
+    }
+
+    async function init() {
+        const recognizer = await createModel();
+        const classLabels = recognizer.wordLabels(); // get class labels
+        const labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < classLabels.length; i++) {
+            labelContainer.appendChild(document.createElement("div"));
+        }
+
+        // listen() takes two arguments:
+        // 1. A callback function that is invoked anytime a word is recognized.
+        // 2. A configuration object with adjustable fields
+        recognizer.listen(result => {
+            const scores = result.scores; // probability of prediction for each class
+            // render the probability scores per class
+            for (let i = 0; i < classLabels.length; i++) {
+                const classPrediction = classLabels[i] + ": " + result.scores[i].toFixed(2);
+                labelContainer.childNodes[i].innerHTML = classPrediction;
+            }
+        }, {
+            includeSpectrogram: true, // in case listen should return result.spectrogram
+            probabilityThreshold: 0.75,
+            invokeCallbackOnNoiseAndUnknown: true,
+            overlapFactor: 0.50 // probably want between 0.5 and 0.75
+        });
+
+        // Stop the recognition in 5 seconds.
+        // setTimeout(() => recognizer.stopListening(), 5000);
+    }
+</script>
+`,
+    p5: url => `<div>Zoom Treinador Audio Model - p5.js and ml5.js</div>
+${P5_SCRIPTS}
+<script type="text/javascript">
+  // Global variable to store the classifier
+  let classifier;
+
+  // Label
+  let label = 'listening...';
+
+  // Model URL
+  let soundModel = '${url}';
+
+  function preload() {
+    // Load the model
+    classifier = ml5.soundClassifier(soundModel + 'model.json');
   }
-</script>`,
+
+  function setup() {
+    createCanvas(320, 240);
+    // Start classifying
+    // The sound model will continuously listen to the microphone
+    classifier.classify(gotResult);
+  }
+
+  function draw() {
+    background(0);
+    // Draw the label in the canvas
+    fill(255);
+    textSize(32);
+    textAlign(CENTER, CENTER);
+    text(label, width / 2, height / 2);
+  }
+
+  // The model recognizing a sound will trigger this event
+  function gotResult(error, results) {
+    if (error) {
+      console.error(error);
+      return;
+    }
+    // The results are in an array ordered by confidence.
+    label = results[0].label;
+  }
+</script>
+`,
+  },
 };

@@ -47,7 +47,7 @@ async function attach(video) {
   const id = ++request;
   stopTracks();
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error('A câmera ao vivo exige HTTPS (ou localhost). Use o botão de imagens.');
+    throw new Error('The webcam needs a secure (https://) address. Use “Upload” instead.');
   }
   const next = await navigator.mediaDevices.getUserMedia({
     audio: false,
